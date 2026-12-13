@@ -1,1 +1,3 @@
 resources
+!resources/deploy.ps1
+!resources/config.json

@@ -57,7 +57,7 @@ _self.addEventListener("install", (event) => {
   {
     event.waitUntil(
       caches.open("v1").then((cache) => {
-        return cache.addAll(__PRECACHE_ASSETS__);
+        return cache.addAll(__PRECACHE_ASSETS__.map(url => new Request(url, { cache: "reload" })));
       }
     ));
   }
@@ -138,8 +138,8 @@ async function handlePush(event: PushEvent)
     body: name ? `"${name}" was updated.` : "A list was updated.",
     tag: listKey ? `list-${listKey}` : "list-update",
     renotify: false,
-    icon: "/logo-192.png",
-    badge: "/logo-192.png",
+    icon: "/logo-192-v2.png",
+    badge: "/logo-192-v2.png",
     data: { listKey }
   };
   await _self.registration.showNotification("MisterLister", options);
