@@ -2,8 +2,8 @@
   "name": "MisterLister",
   "short_name": "MisterLister",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#D1CB2B",
+  "background_color": "#1c1c1c",
+  "theme_color": "#ff6fa5",
   "start_url": ".",
   "scope": ".",
   "screenshots": [
@@ -32,4 +32,4 @@
       "type": "image/png"
     }
   ]
-}
+}
