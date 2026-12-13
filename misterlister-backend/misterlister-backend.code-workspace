@@ -1,0 +1,17 @@
+{
+	"folders": [
+    {
+      "path": "."
+    },
+    {
+      "path": "../misterlister-frontend"
+    },
+    {
+      "path": "../resources"
+    }
+  ],
+  "settings": {
+    "dotnet.server.useOmnisharp": true,
+    "js/ts.tsdk.path": "misterlister-frontend/node_modules/typescript/lib"
+  }
+}

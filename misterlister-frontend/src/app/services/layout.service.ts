@@ -1,5 +1,5 @@
-import { Injectable, OnDestroy } from "@angular/core";
-import { BehaviorSubject } from "rxjs";
+import { Injectable, OnDestroy, TemplateRef } from "@angular/core";
+import { BehaviorSubject, Subject } from "rxjs";
 import { IDisposable, LambdaDisposable } from "../utils";
 
 type LayoutButton = {
@@ -22,6 +22,8 @@ export class LayoutService implements OnDestroy
 {
   title$ = new BehaviorSubject<string>("");
   buttons$ = new BehaviorSubject<LayoutButton[]>([]);
+  sidebarTemplate$ = new BehaviorSubject<TemplateRef<any> | null>(null);
+  sidebarOpenRequest$ = new Subject<void>();
   
   config: LayoutConfig = {
     showFooter: true
@@ -42,6 +44,23 @@ export class LayoutService implements OnDestroy
   {
     this.title$.complete();
     this.buttons$.complete();
+    this.sidebarTemplate$.complete();
+    this.sidebarOpenRequest$.complete();
+  }
+  
+  setSidebarTemplate(template: TemplateRef<any> | null): IDisposable
+  {
+    setTimeout(() => {
+      this.sidebarTemplate$.next(template);
+    }, 0);
+    return new LambdaDisposable(() => this.setSidebarTemplate(null));
+  }
+  
+  openSidebar()
+  {
+    setTimeout(() => {
+      this.sidebarOpenRequest$.next();
+    }, 0);
   }
   
   setButtons(buttons: LayoutButton[]): IDisposable

@@ -10,6 +10,8 @@ public class AppDbContext: DbContext
 {
     #nullable disable
     public DbSet<CheckList> CheckLists { get; set; }
+    public DbSet<PushDevice> PushDevices { get; set; }
+    public DbSet<ListSubscription> ListSubscriptions { get; set; }
     
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -31,6 +33,7 @@ public class AppDbContext: DbContext
     public static IEnumerable<Type> ModelTypes() 
     {
         yield return typeof(CheckList);
+        yield return typeof(PushDevice);
     }
 
     

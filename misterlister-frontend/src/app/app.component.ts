@@ -1,5 +1,5 @@
 import "./extensions/extensions";
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { RouterModule, RouterOutlet } from '@angular/router';
 import { MaterialModule } from "./material.module";
 import { SlideBarComponent } from "./components/slidebar/slide-bar.component";
@@ -12,6 +12,7 @@ import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { DisposableCollection, LambdaDisposable } from "./utils";
 import { InfoToastsModule } from "./components/toasts/info-toasts.module";
 import { filter, take } from "rxjs";
+import { PushState } from "./services/push.service";
 import { ISaveListDTO } from "./types.api";
 import { FileInputDirective } from "./directives/file-input.directive";
 import { EncryptedSaveDTO } from "./services/api.service";
@@ -35,6 +36,7 @@ import { EncryptedSaveDTO } from "./services/api.service";
 export class AppComponent implements OnInit, OnDestroy
 {
   menuExpanded = false;
+  @ViewChild('menu') menu: SlideBarComponent;
   autoSaveCtrl = new FormControl<boolean>(false);
   private _disp = new DisposableCollection();
   constructor(
@@ -47,6 +49,9 @@ export class AppComponent implements OnInit, OnDestroy
   async ngOnInit()
   {
     this.sw.addTo(this._disp);
+    this.util.layout.sidebarOpenRequest$
+      .subscribe(() => this.menu?.toggle(true))
+      .addTo(this._disp);
     this.autoSaveCtrl.valueChanges
       .subscribe(e => {
         this.sw.updateOptions({ autoSaveEnabled: e });
@@ -106,6 +111,29 @@ export class AppComponent implements OnInit, OnDestroy
     Object.keys(res).forEach(id => {
       this.util.sw.bus.emit("listUpdate", { list: res[id] });
     });
+  }
+  
+  pushHint(state: PushState)
+  {
+    switch(state)
+    {
+      case "on":
+        return "You are notified when one of your lists changes.";
+      case "denied":
+        return "Notifications are blocked in your browser settings.";
+      case "unsupported":
+        return "Not supported here. On iPhone/iPad, add the app to your home screen first.";
+      default:
+        return "Get notified when one of your lists changes.";
+    }
+  }
+  
+  async togglePush(enabled: boolean)
+  {
+    if(enabled)
+      await this.util.push.enable();
+    else
+      await this.util.push.disable();
   }
   
   async switchUser()

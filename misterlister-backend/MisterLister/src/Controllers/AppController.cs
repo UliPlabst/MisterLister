@@ -6,12 +6,14 @@ using MisterLister.Database;
 using MisterLister.Misc;
 using MisterLister.Models.Api;
 using MisterLister.Models.Database;
+using MisterLister.Services;
 
 namespace MisterLister.Controllers;
 
 public class ApiController(
     ILogger<ApiController> _logger,
-    AppDbContext _db
+    AppDbContext _db,
+    PushService _push
 ): Controller
 {
     [HttpGet("api/v1/list/{id}")]
@@ -34,6 +36,7 @@ public class ApiController(
             .FirstOrDefaultAsync(e => e.Key == id)
             ?? throw ApiError.NotFound();
         _db.CheckLists.Remove(list);
+        await _db.ListSubscriptions.Where(e => e.ListKey == id).ExecuteDeleteAsync();
         await _db.SaveChangesAsync();
         return list;
     }
@@ -45,12 +48,17 @@ public class ApiController(
         var existing = await _db.CheckLists
             .Include(e => e.Items)
             .FirstOrDefaultAsync(e => e.Key == id);
-        var result = UpdateList(dto, existing);
+        var changed = new HashSet<Guid>();
+        var result = UpdateList(dto, existing, changed);
         await _db.SaveChangesAsync();
+        _push.NotifyListsChanged(changed, PushEndpoint);
         return result;
     }
     
-    private CheckList UpdateList(SaveListDTO dto, CheckList? existing)
+    /// <summary>The push endpoint of the device making the request, so it is not notified about its own changes.</summary>
+    private string? PushEndpoint => Request.Headers["X-Push-Endpoint"].FirstOrDefault();
+
+    private CheckList UpdateList(SaveListDTO dto, CheckList? existing, ISet<Guid> changed)
     {
         var @new = dto.New;
         var old = dto.Old;
@@ -83,8 +91,11 @@ public class ApiController(
         {
             if(old == null)
                 throw new ApiError(ErrorCode.BadRequest, "No old list provided for existing list");
+            var lastModified = existing.LastModified;
             existing.Merge(@new, old, context);
             result = existing;
+            if(existing.LastModified != lastModified)
+                changed.Add(existing.Key);
         }
 
         result.RowVersion++;
@@ -100,11 +111,13 @@ public class ApiController(
             .Include(e => e.Items)
             .Where(e => ids.Contains(e.Key))
             .ToDictionaryAsync(e => e.Key, e => e);
+        var changed = new HashSet<Guid>();
         var res = dtos.ToDictionary(
             pair => pair.Key,
-            pair => UpdateList(pair.Value, existingLists.GetValueOrDefault(pair.Key))
+            pair => UpdateList(pair.Value, existingLists.GetValueOrDefault(pair.Key), changed)
         );
         await _db.SaveChangesAsync();
+        _push.NotifyListsChanged(changed, PushEndpoint);
         return res;
     }
     

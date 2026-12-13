@@ -13,7 +13,7 @@ nav
   justify-content: space-between
   align-items: center
   height: $navbar-height
-  border-bottom: 1px solid $black
+  border-bottom: 1px solid $bg-color
   flex: 0 0 auto
   box-sizing: border-box
   width: 100vw
@@ -32,6 +32,11 @@ nav
     display: flex
     align-items: center
     column-gap: $margin-2
+    
+hr
+  border: none
+  border-top: 1px solid $primary-color
+  margin: 0
   
 .menu-item
   padding: $margin-4
@@ -41,6 +46,13 @@ nav
   &:hover
     background-color: $hover-color
   
+.menu-text
+  white-space: normal
+  padding-right: $margin-4
+.menu-hint
+  font-size: .75em
+  opacity: .65
+
 .body
   flex: 1 1 auto
   overflow-y: auto

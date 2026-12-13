@@ -36,6 +36,7 @@ public class Program
                 // options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
             });
         services.AddDbContext<AppDbContext>();
+        services.AddSingleton<MisterLister.Services.PushService>();
         services.AddRateLimiter(options =>
         {
             options.AddPolicy(
@@ -56,7 +57,12 @@ public class Program
         
         services.AddCors(options => {
             options.AddDefaultPolicy(builder => {
-                builder.WithOrigins(Constants.C.Config.Domain)
+                // Domain may be configured with or without scheme (e.g. "localhost:4200")
+                var domain = Constants.C.Config.Domain.TrimEnd('/');
+                var origins = domain.StartsWith("http://") || domain.StartsWith("https://")
+                    ? new[] { domain }
+                    : new[] { $"https://{domain}", $"http://{domain}" };
+                builder.WithOrigins(origins)
                     .AllowAnyHeader()
                     .AllowAnyMethod();
             });

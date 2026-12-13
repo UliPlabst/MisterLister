@@ -9,6 +9,9 @@
       "ESNext",
       "WebWorker"
     ],
+    "types": [
+      "@types/node"
+    ],
     "moduleResolution": "node",
     "strict": false,
     "esModuleInterop": true,

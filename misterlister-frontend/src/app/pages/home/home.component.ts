@@ -5,7 +5,7 @@ import { debounceTime } from 'rxjs';
 import { MaterialModule } from 'src/app/material.module';
 import { PureCallPipe } from 'src/app/pipes/pureCall.pipe';
 import { UtilityService } from 'src/app/services/utility.service';
-import { ICheckList } from 'src/app/types.api';
+import { ICheckList, ItemState } from 'src/app/types.api';
 import { createKey, DisposableCollection, download, encrypt, exportKey, importKey } from 'src/app/utils';
 import { decryptList } from 'src/app/utils/utils.list';
 import { ListComponentQP } from '../list/list.component';
@@ -45,6 +45,12 @@ export class HomeComponent implements OnInit, OnDestroy
         await this.updateLists();
       })
       .addTo(this.disp);
+    this.util.sw.bus.get("listPushed")
+      .subscribe(async e => {
+        try { await this.util.api.getList(e.listKey); } catch { }
+        await this.updateLists();
+      })
+      .addTo(this.disp);
     this.updateLists();
   }
   
@@ -72,7 +78,7 @@ export class HomeComponent implements OnInit, OnDestroy
     this.lists = lists.sort((a,b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
   }
   
-  getItems = (list: ICheckList) => list.items.filter(e => e.deletedAt == null).length;
+  getItems = (list: ICheckList) => list.items.filter(e => e.state != ItemState.Deleted).length;
   
   async createList()
   {

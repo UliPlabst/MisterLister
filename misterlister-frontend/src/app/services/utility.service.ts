@@ -9,6 +9,8 @@ import { LayoutService } from "./layout.service";
 import { DisposableCollection, LambdaDisposable } from "../utils";
 import { SwService } from "./sw.service";
 import { InfoService } from "./info.service";
+import { PushService } from "./push.service";
+import { SettingsService } from "./settings.service";
 
 @Injectable({
   providedIn: "root"
@@ -26,7 +28,9 @@ export class UtilityService
     public storage: StorageService,
     public layout: LayoutService,
     public sw: SwService,
-    public info: InfoService
+    public info: InfoService,
+    public push: PushService,
+    public settings: SettingsService
   )
   {
     let d = this.user$

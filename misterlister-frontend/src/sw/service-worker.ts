@@ -4,6 +4,7 @@ import { db } from "./constants";
 import { ErrorCode, IApiError, ICheckList, ISaveListDTO } from "../../src/app/types.api";
 import { API_URI } from "../global/environment";
 import { SwRouter } from "./sw-router";
+import { ackNotification, getListName, getPushEndpoint, syncPushSubscription } from "./push";
 
 declare const __PRECACHE_ASSETS__: string[];
 
@@ -115,6 +116,79 @@ _self.addEventListener("message", async (event) => {
   }
 });
 
+_self.addEventListener("push", (event: PushEvent) => {
+  event.waitUntil(handlePush(event));
+});
+
+async function handlePush(event: PushEvent)
+{
+  let data: { type?: string, listKey?: string } = {};
+  try
+  {
+    data = event.data?.json() ?? {};
+  }
+  catch
+  {
+  }
+  const listKey = data.listKey;
+  const name = listKey ? await getListName(listKey) : null;
+  // The same tag replaces an earlier notification for the same list that has not been opened yet,
+  // so repeated changes never stack up and renotify=false keeps the replacement silent.
+  const options: NotificationOptions & { renotify?: boolean } = {
+    body: name ? `"${name}" was updated.` : "A list was updated.",
+    tag: listKey ? `list-${listKey}` : "list-update",
+    renotify: false,
+    icon: "/logo-192.png",
+    badge: "/logo-192.png",
+    data: { listKey }
+  };
+  await _self.registration.showNotification("MisterLister", options);
+  // Let open windows sync the list right away
+  if(listKey)
+  {
+    const windows = await _self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    windows.forEach(w => w.postMessage({ type: "LIST_PUSH", listKey }));
+  }
+}
+
+_self.addEventListener("notificationclick", (event: NotificationEvent) => {
+  event.notification.close();
+  const listKey: string | undefined = event.notification.data?.listKey;
+  event.waitUntil((async () => {
+    await ackNotification(_self.registration, listKey);
+    const path = listKey ? `/list/${listKey}` : "/";
+    const url = new URL(path, _self.location.origin).href;
+    const windows = await _self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find(w => w.url.startsWith(url)) ?? windows[0];
+    if(existing)
+    {
+      await existing.focus();
+      if(!existing.url.startsWith(url))
+        await existing.navigate(url);
+      return;
+    }
+    await _self.clients.openWindow(url);
+  })());
+});
+
+_self.addEventListener("notificationclose", (event: NotificationEvent) => {
+  const listKey: string | undefined = event.notification.data?.listKey;
+  event.waitUntil(ackNotification(_self.registration, listKey));
+});
+
+_self.addEventListener("pushsubscriptionchange", (event: any) => {
+  event.waitUntil((async () => {
+    const key = event.oldSubscription?.options?.applicationServerKey;
+    if(!key)
+      return;
+    const sub = await _self.registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key
+    });
+    await syncPushSubscription(sub);
+  })());
+});
+
 // async function savePending()
 // {
 //   let clients = await _self.clients.matchAll();
@@ -207,24 +281,30 @@ async function handleSaveList(id: string, request: Request): Promise<Response>
       ...dto,
       old: entry.old
     };
-    let r = await fetch(`${API_URI}/api/v1/list/${id}`, {
-      body: JSON.stringify(dto),
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      mode
-    });
-    if(r.ok)
+    let r: Response;
+    try
     {
-      resultList = await r.json();
-      await db.lists.update(entry.id, { 
-        old: resultList,
-        new: resultList,
-        pending: null
+      r = await fetch(`${API_URI}/api/v1/list/${id}`, {
+        body: JSON.stringify(dto),
+        method: "POST",
+        headers: await createHeaders(),
+        mode
       });
-      
     }
+    catch(err)
+    {
+      console.warn("[sw] Could not reach the server", err);
+      return createErrorResonse(ErrorCode.Offline, "Could not reach the server. Your changes are saved on this device.", 503);
+    }
+    // Report server errors (e.g. 4xx/5xx) instead of pretending the save worked
+    if(!r.ok)
+      return r;
+    resultList = await r.json();
+    await db.lists.update(entry.id, { 
+      old: resultList,
+      new: resultList,
+      pending: null
+    });
   }
   return createJsonResponse(resultList);
 }
@@ -260,9 +340,7 @@ async function handleSyncLists(request: Request): Promise<Response>
     let r = await fetch(`${API_URI}/api/v1/lists/sync`, {
       body: JSON.stringify(dtos),
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: await createHeaders(),
       mode
     });
     return r;    
@@ -276,6 +354,16 @@ async function handleSyncLists(request: Request): Promise<Response>
     }
     return createJsonResponse(r);
   }
+}
+
+/** Tells the server which device makes the change, so that this device is not notified about its own changes. */
+async function createHeaders(): Promise<Record<string, string>>
+{
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const endpoint = await getPushEndpoint(_self.registration);
+  if(endpoint)
+    headers["X-Push-Endpoint"] = endpoint;
+  return headers;
 }
 
 function createJsonResponse(data: any, status = 200)

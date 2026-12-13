@@ -12,6 +12,10 @@ import { StorageService } from "./storage.service";
 type SwEventMap = {
   listUpdate: {
     list: DecryptedList;
+  },
+  /** Somebody else changed the list (push notification arrived) */
+  listPushed: {
+    listKey: string;
   }
 }
 
@@ -61,6 +65,11 @@ export class SwService extends Disposable
     
     fromEvent(navigator.serviceWorker, "message")
       .subscribe(async (e: MessageEvent) => {
+        if(e.data?.type == "LIST_PUSH" && e.data.listKey)
+        {
+          this.bus.emit("listPushed", { listKey: e.data.listKey });
+          return;
+        }
         if(e.data?.type == "LIST_SYNC")
         {
           let list = e.data.list as ICheckList;

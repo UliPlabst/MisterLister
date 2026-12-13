@@ -1,54 +1,68 @@
-@if(list) {
-  <app-toggler [toggled]="toggleListData">
-    <span toggler-label>List data</span>
-    <span toggler-label-right>Last sync: {{oldState.lastModified | date: 'short' | ifNull: 'never'}}</span>
-    <div class="list-form">
-      <mat-form-field>
-        <mat-label>Name</mat-label>
-        <input matInput [formControl]="form.controls.name" />
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Description</mat-label>
-        <input matInput [formControl]="form.controls.description" />
-      </mat-form-field>
-    </div>
-    <div class="buttons">
-      <button mat-flat-button (click)="deleteList()">
-        Delete List
-      </button>
-      <button mat-flat-button (click)="exportMasterKey()">
-        Export master key
-      </button>
-    </div>
-  </app-toggler>
-  <hr/>
-  <app-toggler [toggled]="true" #itemToggler>
-    <div class="buttons">
-      <div class="left">
-        <button mat-flat-button (click)="insertItem()">
-          Add
-        </button>
-        <button mat-flat-button (click)="deleteCompleted()">
-          Delete ticked
-        </button>
+<ng-template #listDataTpl>
+  @if(list) {
+    <div class="list-data">
+      <div class="list-data-title">List data</div>
+      <div class="list-data-meta">Last sync: {{oldState?.lastModified | date: 'short' | ifNull: 'never'}}</div>
+      <div class="list-form">
+        <mat-form-field>
+          <mat-label>Name</mat-label>
+          <input matInput [formControl]="form.controls.name" />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Description</mat-label>
+          <input matInput [formControl]="form.controls.description" />
+        </mat-form-field>
       </div>
-      <div class="right">
-        <button mat-flat-button (click)="wrapper.invoke(save)"
-          [disabled]="(wrapper.busy$ | async) == 'busy'"
+      <div class="list-notify">
+        <div class="menu-text">
+          <div>Notifications</div>
+          <div class="list-data-meta">Notify me when this list changes.</div>
+        </div>
+        <mat-slide-toggle
+          [checked]="notify"
+          [disabled]="(util.push.state$ | async) != 'on'"
+          (change)="setNotify($event.checked)"
+        ></mat-slide-toggle>
+      </div>
+      <div class="list-data-buttons">
+        <button mat-button (click)="syncBtn.invoke(save)"
+          [disabled]="(syncBtn.busy$ | async) == 'busy'"
         >
-          <app-button-progress-wrapper #wrapper color="black">
+          <app-button-progress-wrapper #syncBtn color="black">
             Sync
           </app-button-progress-wrapper>
         </button>
+        <button mat-button (click)="deleteList()">
+          Delete List
+        </button>
+        <button mat-button (click)="removeFromMyLists()" class="col-span-2">
+          Remove from my lists
+        </button>
+        <button mat-button (click)="exportMasterKey()" class="col-span-2">
+          Export master key
+        </button>
       </div>
     </div>
-    <span toggler-label>Items ({{items.length}})</span>
-  </app-toggler>
+  }
+</ng-template>
+@if(list) {
+  <div class="item-actions">
+    <div class="buttons">
+      <div class="left">
+        <button mat-button (click)="insertItem()">
+          Add
+        </button>
+        <button mat-button (click)="deleteCompleted()">
+          Delete ticked
+        </button>
+      </div>
+    </div>
+  </div>
   <div class="scroll-container">
-    @if(itemToggler.toggled && items.length > 0) {
+    @if(items.length > 0) {
       <div cdkDropList class="list-items" (cdkDropListDropped)="drop($event)" [cdkDropListLockAxis]="'y'">
         @for (item of items; track item.key; let i=$index) {
-          <div class="list-item" cdkDrag 
+          <div class="list-item" @itemLeave cdkDrag 
             [cdkDragData]="item"
             [id]="'item-'+item.key" 
             [class.checked]="item.state == ItemState.Completed"
@@ -71,7 +85,6 @@
         }
       </div>
     }
-    <hr/>
     <app-toggler #deletedToggler class="deleted-items" 
       (toggledChange)="$event ? scrollIntoView(deletedToggler.el) : null"
       [toggled]="false"
@@ -87,6 +100,12 @@
               [class.checked]="item.state == ItemState.Completed"
             >
               @let ctrl = item | pureCall: getCtrl;
+              <!-- Same size as the drag handle of the active items so the checkboxes line up -->
+              <button mat-icon-button class="handle-spacer" tabindex="-1" aria-hidden="true">
+                <mat-icon>drag_indicator</mat-icon>
+              </button>
+              <mat-checkbox class="deleted-checkbox" [checked]="ctrl.value.completed" [disabled]="true">
+              </mat-checkbox>
               <input class="name-input" matInput 
                 [value]="ctrl.value.name"
                 [disabled]="true"

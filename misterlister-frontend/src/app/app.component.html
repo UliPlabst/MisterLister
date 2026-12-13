@@ -26,7 +26,10 @@
           No pseudonym selected
         } 
         @else {
-          Current pseudonym: {{user}}
+          Current pseudonym: 
+          <b>
+            {{user}}
+          </b>
         }
       </div>
       <div>
@@ -40,6 +43,31 @@
         </button>
       </div>
     </div>
+    <div class="menu-item">
+      @let pushState = util.push.state$ | async;
+      <div class="menu-text">
+        <div>Notifications</div>
+        <div class="menu-hint">{{ pushHint(pushState) }}</div>
+      </div>
+      <mat-slide-toggle
+        [checked]="pushState == 'on'"
+        [disabled]="pushState == 'unsupported' || pushState == 'denied'"
+        (change)="togglePush($event.checked)"
+      ></mat-slide-toggle>
+    </div>
+    <div class="menu-item">
+      @let settings = util.settings.settings$ | async;
+      <div class="menu-text">
+        <div>Automove ticked to deleted</div>
+        <div class="menu-hint">Ticked items are moved to deleted items right away.</div>
+      </div>
+      <mat-slide-toggle
+        [checked]="settings?.autoMoveTickedToDeleted"
+        (change)="util.settings.set('autoMoveTickedToDeleted', $event.checked)"
+      ></mat-slide-toggle>
+    </div>
+    <hr/>
+    <ng-container *ngTemplateOutlet="util.layout.sidebarTemplate$ | async"></ng-container>
     <!-- <div class="menu-item">
       <div>
         Auto sync

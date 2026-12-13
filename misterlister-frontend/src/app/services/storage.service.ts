@@ -19,6 +19,12 @@ export class StorageService
     return entries.map(e => e.new ?? e.old);
   }
   
+  /** Removes the list from this device ("my lists"). The list is not deleted on the server and the list key is kept. */
+  async removeList(id: string)
+  {
+    await this.db.lists.delete(id);
+  }
+  
   async getKey(id: string): Promise<CryptoKey>
   {
     let record = await this.db.keys.get(id);

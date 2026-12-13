@@ -131,6 +131,13 @@ public class CheckList
                     {
                         o.Name = n.Name;
                         o.SetState(n.State, context);
+                        // Keep whether the item was ticked when it was deleted (e.g. auto-delete of ticked items),
+                        // so deleted items still show their checkbox state after a sync.
+                        if(n.State == ItemState.Deleted && o.CompletedAt == null && h.New.CompletedAt != null)
+                        {
+                            o.CompletedAt = h.New.CompletedAt;
+                            o.CompletedBy = h.New.CompletedBy;
+                        }
                     },
                     onConflict: (o, n) =>
                     {
@@ -184,7 +191,8 @@ public class CheckList
             },
             onRemove: static (l, e) =>
             {
-                return true;
+                // Items missing from the client's list were added by others; they are kept and this is not a change
+                return false;
                 // e.Deleted = context.InvocationTime;
                 // e.DeletedBy = context.User;
                 // return true;

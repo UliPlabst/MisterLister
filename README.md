@@ -25,6 +25,12 @@ If your have a backup of your list keys you can easily regain access to your lis
 If you do not have a backup of your list keys you can ask other collaborators to export the list key for you. 
 If there are no other collaboratos you just lost your list data.
 
+# Notifications
+MisterLister can notify you when a list on your device is changed by someone else (Chrome, Firefox, Edge and Safari via standard Web Push).
+Enable it in the menu. On iPhone/iPad the app has to be added to the home screen first.
+Notifications only contain the list name (decrypted locally on your device), never the list content.
+Use *Remove from my lists* to stop following a list without deleting it.
+
 # Roadmap
-- Implement auto sync and notifications using PUSH api
+- Implement auto sync using PUSH api
 

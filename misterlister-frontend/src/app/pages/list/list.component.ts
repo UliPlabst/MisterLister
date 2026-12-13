@@ -1,6 +1,8 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewContainerRef } from '@angular/core';
+import { animate, style, transition, trigger } from '@angular/animations';
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { debounceTime, distinctUntilChanged, filter, firstValueFrom, fromEvent, map, Subject } from 'rxjs';
@@ -41,12 +43,27 @@ type MapEntry = {
     PureCallPipe,
     CommonModule,
     ButtonProgressWrapperComponent,
-    IfNullPipe
+    IfNullPipe,
+    MatSlideToggleModule
   ],
   templateUrl: './list.component.html',
   styleUrl: './list.component.sass',
+  animations: [
+    // Fades the item out while collapsing its height, so the rows below move up smoothly
+    trigger('itemLeave', [
+      transition(':leave', [
+        style({ height: '*', opacity: 1, overflow: 'hidden' }),
+        animate('200ms ease-in', style({
+          height: 0,
+          opacity: 0,
+          paddingTop: 0,
+          paddingBottom: 0
+        }))
+      ])
+    ])
+  ]
 })
-export class ListComponent implements OnInit, OnDestroy
+export class ListComponent implements OnInit, OnDestroy, AfterViewInit
 { 
   ItemState = ItemState;
   private _disp = new DisposableCollection();
@@ -62,12 +79,13 @@ export class ListComponent implements OnInit, OnDestroy
   items: DecryptedListItem[] = [];
   deletedItems: DecryptedListItem[] = [];
   private _dirty = false;
+  notify = true;
   
   private _changed = new Subject<void>();
   
   busy: "saving"|null = null;
   key: CryptoKey = null;
-  toggleListData = false;
+  @ViewChild('listDataTpl', { static: true }) listDataTpl: TemplateRef<any>;
   
   constructor(
     public util: UtilityService,
@@ -80,9 +98,22 @@ export class ListComponent implements OnInit, OnDestroy
     
   }
   
+  ngAfterViewInit()
+  {
+    this.util.layout.setSidebarTemplate(this.listDataTpl).addTo(this._disp);
+  }
+  
   async ngOnInit()
   {
     this.util.layout.set({ showFooter: false}).addTo(this._disp);
+    
+    // Keep the toggle in sync when notifications are switched on for all lists from the menu
+    this.util.push.mutedChanged$
+      .subscribe(async () => {
+        if(this.list)
+          this.notify = !(await this.util.push.isListMuted(this.list.key));
+      })
+      .addTo(this._disp);
     
     this.util.layout.setButtons([
       {
@@ -150,6 +181,10 @@ export class ListComponent implements OnInit, OnDestroy
           return;
         }
         this.setList(list);
+        this.notify = !(await this.util.push.isListMuted(list.key));
+        this.util.push.ack(list.key);
+        // The list is read from this device, so pull changes made by others in the background
+        this.save(true).catch(err => console.warn("Initial sync failed", err));
         if(rmKey)
           this.util.router.navigate([], { fragment: null, replaceUrl: true });
         
@@ -176,7 +211,7 @@ export class ListComponent implements OnInit, OnDestroy
         let res: any = { ...e };
         if(e.showData)
         {
-          this.toggleListData = true;
+          this.util.layout.openSidebar();
           delete res.showData;
           changed = true;
         }
@@ -186,8 +221,11 @@ export class ListComponent implements OnInit, OnDestroy
       })
       .addTo(this._disp);
       
-    fromEvent(window, "focus")
-      .subscribe(e => {
+    // Sync pending changes as soon as the app goes into the background
+    fromEvent(document, "visibilitychange")
+      .subscribe(() => {
+        if(document.visibilityState == "hidden" && this._dirty && this.list)
+          this.save(true).catch(err => console.warn("Background sync failed", err));
       })
       .addTo(this._disp);
       
@@ -196,6 +234,25 @@ export class ListComponent implements OnInit, OnDestroy
       .subscribe(e => {
         this.setList(e.list);
       });
+      
+    // Somebody else changed this list: sync right away. Unsaved local edits are merged by the save.
+    this.util.sw.bus.get("listPushed")
+      .pipe(filter(e => e.listKey == this.list?.key))
+      .subscribe(async () => {
+        try
+        {
+          // A save merges unsaved local edits with the server's version and returns the merged list.
+          // (Reading the list only returns the local copy, so it would never show the changes.)
+          await this.save(true);
+          if(document.visibilityState == "visible")
+            this.util.push.ack(this.list.key);
+        }
+        catch(err)
+        {
+          console.warn("Sync after notification failed", err);
+        }
+      })
+      .addTo(this._disp);
       
     this._changed
       .subscribe(e => {
@@ -219,6 +276,8 @@ export class ListComponent implements OnInit, OnDestroy
   
   setList(list: DecryptedList)
   {
+    if(!list)
+      return;
     if(this.list)
     {
       this.list.items.forEach(e => this.removeMapEntry(e));
@@ -285,6 +344,13 @@ export class ListComponent implements OnInit, OnDestroy
       dto, 
       forceSave
     );
+    if(!res)
+    {
+      // Keep the list dirty so the changes are retried and not lost
+      this._dirty = true;
+      this.util.info.showMessage("error", "Could not sync the list. Your changes are kept and will be synced later.", null, 4000);
+      return;
+    }
     this._dirty = false;
     this.setList(res);
   }
@@ -305,11 +371,38 @@ export class ListComponent implements OnInit, OnDestroy
     this.util.router.navigate([".."]);
   }
   
+  async setNotify(enabled: boolean)
+  {
+    this.notify = enabled;
+    await this.util.push.setListMuted(this.list.key, !enabled);
+  }
+  
+  /** Removes the list from "my lists" and unsubscribes from its notifications without deleting it. */
+  async removeFromMyLists()
+  {
+    let conf = await this.util.dialog.confirm(
+      "Remove from my lists",
+      [
+        "Remove this list from your lists? The list is not deleted and others can still use it. You will stop receiving notifications for it on this device.",
+        "You can add it again later by opening its link or ID."
+      ],
+      "Remove",
+      "Cancel"
+    );
+    if(!conf)
+      return;
+    // Make sure the pending autosave does not add the list again
+    this._dirty = false;
+    await this.util.storage.removeList(this.list.key);
+    this.util.push.syncLists();
+    this.util.router.navigate([".."]);
+  }
+  
   deleteCompleted()
   {
     for(let item of this.items.filter(e => e.state == ItemState.Completed))
     {
-      this.removeItem(item);
+      this.removeItem(item, true);
     }
   }
   
@@ -339,10 +432,15 @@ export class ListComponent implements OnInit, OnDestroy
       setTimeout(() => this.focusItem(item), 0);
   }
   
-  removeItem(item: DecryptedListItem)
+  /**
+   * Moves the item to the deleted items. Items that were never saved are simply dropped
+   * (nothing to delete on the server), unless keepAsDeleted is set, e.g. for ticked items
+   * that the user expects to find in the deleted items.
+   */
+  removeItem(item: DecryptedListItem, keepAsDeleted = false)
   {
     this.items.remove(item);
-    if(!item.__isNew)
+    if(!item.__isNew || (keepAsDeleted && !String.isNullOrWhitespace(item.name)))
     {
       item.state = ItemState.Deleted;
       this.deletedItems.push(item);
@@ -358,6 +456,8 @@ export class ListComponent implements OnInit, OnDestroy
   {
     this.deletedItems.remove(item);
     item.state = ItemState.Idle;
+    item.completedAt = null;
+    item.completedBy = null;
     this.getCtrl(item).controls.completed.setValue(false);
     this.items.push(item);
     this._changed.next();
@@ -368,7 +468,10 @@ export class ListComponent implements OnInit, OnDestroy
     let disp = new DisposableCollection();
     let form = new FormGroup({
       name: new FormControl<string>(item.name),
-      completed: new FormControl<boolean>(item.state == ItemState.Completed)
+      // Deleted items keep their ticked state in completedAt
+      completed: new FormControl<boolean>(
+        item.state == ItemState.Completed || (item.state == ItemState.Deleted && item.completedAt != null)
+      )
     });
     
     form.controls.name.valueChanges
@@ -385,6 +488,13 @@ export class ListComponent implements OnInit, OnDestroy
         if(item.state == ItemState.Deleted)
           return;
         item.state = val ? ItemState.Completed : ItemState.Idle;
+        item.completedAt = val ? new Date().toISOString() : null;
+        item.completedBy = val ? this.util.user$.value : null;
+        if(val && this.util.settings.value.autoMoveTickedToDeleted)
+        {
+          this.removeItem(item, true);
+          return;
+        }
         this._changed.next();
       }).addTo(disp);
     

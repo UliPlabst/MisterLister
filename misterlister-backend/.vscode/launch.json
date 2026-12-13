@@ -9,7 +9,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",
-      "program": "${workspaceFolder}/MisterLister/bin/Debug/net8.0/MisterLister.dll",
+      "program": "${workspaceFolder}/MisterLister/bin/Debug/net10.0/MisterLister.dll",
       "args": [],
       "cwd": "${workspaceFolder}/../resources",
       "stopAtEntry": false,

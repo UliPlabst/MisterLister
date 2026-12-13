@@ -120,6 +120,57 @@ namespace MisterLister.Migrations
                     b.ToTable("ListItem");
                 });
 
+            modelBuilder.Entity("MisterLister.Models.Database.ListSubscription", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ListKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("PushDeviceId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListKey");
+
+                    b.HasIndex("PushDeviceId", "ListKey")
+                        .IsUnique();
+
+                    b.ToTable("ListSubscriptions");
+                });
+
+            modelBuilder.Entity("MisterLister.Models.Database.PushDevice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Auth")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Endpoint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("P256dh")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.ToTable("PushDevices");
+                });
+
             modelBuilder.Entity("MisterLister.Models.Database.ListItem", b =>
                 {
                     b.HasOne("MisterLister.Models.Database.CheckList", "CheckList")
@@ -131,9 +182,25 @@ namespace MisterLister.Migrations
                     b.Navigation("CheckList");
                 });
 
+            modelBuilder.Entity("MisterLister.Models.Database.ListSubscription", b =>
+                {
+                    b.HasOne("MisterLister.Models.Database.PushDevice", "Device")
+                        .WithMany("Lists")
+                        .HasForeignKey("PushDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Device");
+                });
+
             modelBuilder.Entity("MisterLister.Models.Database.CheckList", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("MisterLister.Models.Database.PushDevice", b =>
+                {
+                    b.Navigation("Lists");
                 });
 #pragma warning restore 612, 618
         }

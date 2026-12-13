@@ -6,13 +6,6 @@
   flex-shrink: 0
   height: 100%
   flex-grow: 1
-  ::ng-deep
-    app-toggler
-      .header
-        padding: $margin-1 $margin-2
-      .body
-        padding: 0 $margin-2
-        margin-top: 0
     
     
 .scroll-container
@@ -21,7 +14,6 @@
     
 hr
   border-bottom: 1px dashed $primary-color
-  border-top: none
   margin-top: 0
   margin-bottom: 0
   
@@ -39,8 +31,6 @@ hr
     display: flex
     column-gap: $margin-4
     
-  
-  
 .list-items
   display: flex
   flex-direction: column
@@ -65,9 +55,9 @@ hr
   align-items: center
   justify-content: space-between
   box-sizing: border-box
-  background-color: $black
+  background-color: $bg-color
   &.checked
-    background-color: lighten($black, 5%)
+    background-color: lighten($bg-color, 5%)
     input
       color: darken($white, 20%)
       text-decoration: line-through
@@ -106,7 +96,52 @@ hr
   transition: transform 150ms cubic-bezier(0, 0, 0.2, 1)
 
 .deleted-items
-  background-color: $black
+  border-top: solid 1px $primary-color
+  background-color: $bg-color
   &.sticky
     position: sticky
     bottom: 0
+
+.item-actions
+  padding: $margin-5 $margin-4 0
+
+.list-data
+  padding: $margin-4 
+  white-space: normal
+  border-top: 1px solid $divider-color
+  .list-data-title
+    font-size: 1.1em
+    font-weight: 400
+    margin-bottom: $margin-2
+  .list-data-meta
+    font-size: .8em
+    opacity: .65
+    margin-bottom: $margin-4
+  .list-notify
+    display: flex
+    align-items: center
+    justify-content: space-between
+    margin-bottom: $margin-4
+    .list-data-meta
+      margin-bottom: 0
+  .list-data-buttons
+    display: grid
+    grid-template-columns: 1fr 1fr
+    gap: $margin-4
+    button
+      min-width: 0
+      height: auto
+      min-height: 36px
+      padding-top: $margin-3
+      padding-bottom: $margin-3
+      white-space: normal
+      line-height: 1.25
+    .col-span-2
+      grid-column: span 2
+
+.handle-spacer
+  visibility: hidden
+  pointer-events: none
+  flex: 0 0 24px
+  width: 24px
+  padding: 0
